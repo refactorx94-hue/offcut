@@ -1,0 +1,15 @@
+# A contribution can't be merged cleanly until its author has accepted the MIT licence.
+name: Licence accepted
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions: {}
+jobs:
+  licence:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    steps:
+      - env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if printf '%s' "$BODY" | grep -qiE '^\s*- \[x\] I made this, or have the right to share it, and I release it under the MIT licence'; then echo "Accepted."; else echo "::error::Please tick the MIT licence box in the pull request description."; exit 1; fi

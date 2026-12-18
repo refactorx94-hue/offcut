@@ -1,0 +1,62 @@
+# Checks every change. Anything merged to main goes live on GitHub Pages once it passes.
+# The daily run repeats the checks, refreshes the "Most wanted" list, and opens an issue if something broke.
+name: Check and publish
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  schedule: [{ cron: '17 4 * * *' }]
+permissions: { contents: read }
+concurrency: { group: 'site-${{ github.ref }}', cancel-in-progress: false }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/community.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: bash scripts/check.sh all
+      - run: node scripts/templates.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: screenshots, path: shots, retention-days: 5 }
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with: { path: dist }
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.live.outputs.page_url }}' }
+    steps:
+      - id: live
+        uses: actions/deploy-pages@v4
+  wanted:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - run: |
+          gh label create idea --color FFD21F --force
+          gh label create most-wanted --color 0F4C3A --force
+          { echo "Ideas with the most 👍, re-sorted every day. Vote on an idea by adding 👍 to it."; echo; gh api --paginate "repos/$GH_REPO/issues?labels=idea&state=open&per_page=100" --jq '.[] | select(.pull_request | not) | "\(.reactions["+1"]) #\(.number)"' | sort -rn | head -20 | awk '{print "1. " $2 " (" $1 " 👍)"}'; } > list.md
+          n=$(gh issue list --label most-wanted --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file list.md; else gh issue create --title "Most wanted" --label most-wanted --body-file list.md; fi
+  alarm:
+    needs: check
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions: { issues: write }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - run: |
+          gh label create daily-check --color D7301F --force
+          n=$(gh issue list --label daily-check --state open --json number --jq '.[0].number')
+          [ -n "$n" ] || gh issue create --title "The daily check failed" --label daily-check --body "See ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

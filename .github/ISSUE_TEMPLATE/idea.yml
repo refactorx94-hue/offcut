@@ -1,0 +1,7 @@
+name: Idea
+description: Something Offcut should do
+labels: [idea]
+body:
+  - type: textarea
+    attributes: { label: What are you trying to make, and what gets in the way? }
+    validations: { required: true }
