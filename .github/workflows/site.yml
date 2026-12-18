@@ -36,7 +36,7 @@ jobs:
     environment: { name: github-pages, url: '${{ steps.live.outputs.page_url }}' }
     steps:
       - id: live
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
   wanted:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
