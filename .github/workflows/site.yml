@@ -22,7 +22,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: bash scripts/check.sh all
       - run: node scripts/templates.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: screenshots, path: shots, retention-days: 5 }
       - uses: actions/upload-pages-artifact@v4
