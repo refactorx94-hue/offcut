@@ -9,6 +9,7 @@
 - **Ready for a print shop.** Export a CMYK PDF with bleed and crop marks, after checks that flag problems and a preview of how the inks may look.
 - **Remix.** Change a template's colours, fonts and layout in one go. Offcut corrects the text contrast so it stays readable.
 - **Templates with their own character.** The 62 designs use different techniques, including knitted, engraved, stitched, chalked and neon looks.
+- **Your own templates.** Save a design as a private template, mark the photo and headline as placeholders, and each use opens a fresh copy with just those parts to swap. Back templates up as a file, or move them to another computer.
 - **Open to everyone.** Anyone can share a template or improve the code under the [MIT licence](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Problems it addresses
@@ -78,6 +79,7 @@ something broke; Dependabot proposes library updates. GitHub pauses daily runs a
 | 23 | Video clips with trim | VistaCreate, Picsart, Visme, Kittl |
 | 24 | Music | Picsart |
 | 25 | Presenter window with speaker notes | baseline for slide tools |
+| 26 | My templates: private, reusable, with placeholders | requested by a user |
 
 Tools 16 to 25 were picked by how heavily rivals promote a feature that Offcut did not have. No vendor publishes
 a ranking of what people use most, so this is a reading of their feature pages, not usage data.

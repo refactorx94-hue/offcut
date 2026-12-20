@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { getMedia, loadMedia, putMedia, readMedia } from '../core/media';
-import { cloneEl, mkImg, mkPage, styleRun, uid, type ImgEl, type Brand, type Doc, type El, type Page, type Run } from '../core/model';
+import { canSlot, cloneEl, mkImg, mkPage, styleRun, uid, type ImgEl, type Brand, type Doc, type El, type Page, type Run } from '../core/model';
 import * as db from '../core/db';
-import { addCustomFont, loadFonts } from '../core/fonts';
+import { addCustomFont, customFonts, loadFonts } from '../core/fonts';
 import { docFonts, textHeight } from '../core/render';
 
 export type Tool = 'select' | 'pen' | 'draw';
@@ -146,6 +146,7 @@ export async function closeDoc() {
   if (d && changed) await db.snapshot(d);
   set({ doc: null, sel: [], editing: null }); location.hash = '';
 }
+export const readFile = (f: Blob) => read(f);
 const read = (f: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
 export async function addAsset(url: string, name: string, clip?: db.Asset['clip']): Promise<db.Asset> {
   const i = new Image(); i.src = url; await i.decode();
@@ -165,7 +166,7 @@ export async function importImages(list: Iterable<File>, place = false, at?: { x
     } catch (e) { toast(`Couldn’t open ${f.name}. ${e instanceof DOMException ? '' : (e as Error).message}`.trim()); }
   }
 }
-const isFrame = (e: El): e is ImgEl => e.t === 'img' && !e.locked && !e.hidden && (!e.src || !!e.cell);
+const isFrame = (e: El): e is ImgEl => e.t === 'img' && !e.locked && !e.hidden && (!e.src || !!e.cell || !!e.slot);
 /** Puts a picture into a frame that's already on the page, keeping the frame's shape and place. */
 export const intoFrame = (id: string, a: db.Asset) => commit(withEls([id], (e) => (e.t !== 'img' ? e : { ...e, src: a.id, iw: a.w, ih: a.h, px: 0.5, py: 0.5, zoom: 1, clip: a.clip && { id: a.clip.id, a: 0, b: a.clip.dur } })));
 export function placeAsset(a: db.Asset, at?: { x: number; y: number }) {
@@ -173,7 +174,7 @@ export function placeAsset(a: db.Asset, at?: { x: number; y: number }) {
   const els = curPage().els, picked = els.filter((e) => state.sel.includes(e.id)), empty = (e: El) => isFrame(e) && !e.src;
   const inside = (e: El) => { const r = (-e.rot * Math.PI) / 180, x = at!.x - e.x - e.w / 2, y = at!.y - e.y - e.h / 2; return Math.abs(x * Math.cos(r) - y * Math.sin(r)) < e.w / 2 && Math.abs(x * Math.sin(r) + y * Math.cos(r)) < e.h / 2; };
   // Dropped on a frame: fill that one. Otherwise the selected frame, then the first empty one.
-  const frame = at ? [...els].reverse().find((e) => isFrame(e) && inside(e)) : (picked.find(empty) ?? els.find(empty));
+  const frame = at ? [...els].reverse().find((e) => isFrame(e) && inside(e)) : (picked.find((e) => isFrame(e) && (!e.src || e.slot)) ?? els.find(empty));
   if (frame) { intoFrame(frame.id, a); set({ sel: [frame.id] }); return; }
   const d = state.doc!, w = Math.min(d.w * 0.6, (d.h * 0.6 * a.w) / a.h), h = (w * a.h) / a.w, c = at ?? { x: d.w / 2, y: d.h / 2 };
   add({ ...mkImg(a.id, a.w, a.h, c.x - w / 2, c.y - h / 2, w), name: a.name.replace(/\.\w+$/, ''), ...(a.clip ? { clip: { id: a.clip.id, a: 0, b: a.clip.dur } } : {}) });
@@ -184,17 +185,57 @@ export async function importFont(f: File) {
   catch { toast(`${f.name} isn’t a font this browser can use.`); }
 }
 /** A project file is plain JSON with its images inside, so a design can be backed up or handed over. */
-export async function projectFile(doc: Doc) {
-  const media = (await Promise.all([...new Set(mediaIds(doc))].map(async (i) => { const m = await getMedia(i); return m && { id: m.id, name: m.name, dur: m.dur, url: await read(m.blob) }; }))).filter(Boolean);
-  const ids = new Set(doc.pages.flatMap((p) => p.els.flatMap((e) => (e.t === 'img' ? [e.src] : []))));
-  return new Blob([JSON.stringify({ offcut: 1, doc, assets: [...ids].map((i) => state.assets.get(i)).filter(Boolean), media })], { type: 'application/json' });
+async function belongings(docs: Doc[]) {
+  const media = (await Promise.all([...new Set(docs.flatMap(mediaIds))].map(async (i) => { const m = await getMedia(i); return m && { id: m.id, name: m.name, dur: m.dur, url: await read(m.blob) }; }))).filter(Boolean);
+  const ids = new Set(docs.flatMap((d) => d.pages.flatMap((p) => p.els.flatMap((e) => (e.t === 'img' ? [e.src] : [])))));
+  return { assets: [...ids].map((i) => state.assets.get(i)).filter(Boolean), media };
 }
+const pack = (o: object) => new Blob([JSON.stringify({ offcut: 1, ...o })], { type: 'application/json' });
+export const projectFile = async (doc: Doc) => pack({ doc, ...(await belongings([doc])) });
+/** Templates travel with their uploaded fonts too, so they look the same on another computer. */
+export async function templatesFile(templates: Doc[]) {
+  const used = new Set(templates.flatMap((d) => [...docFonts(d.pages)]));
+  return pack({ templates, fonts: (await db.all('fonts')).filter((f) => used.has(f.family)), ...(await belongings(templates)) });
+}
+const isDoc = (d: Doc) => d?.w > 0 && d.h > 0 && d.pages?.length > 0 && d.pages.every((p) => Array.isArray(p.els));
+async function unpack(j: { assets?: db.Asset[]; media?: { id: string; name: string; dur: number; url: string }[] }) {
+  for (const a of j.assets ?? []) if (/^data:image\//.test(a.url) && !state.assets.has(a.id)) { await db.put('assets', a); set({ assets: new Map(state.assets).set(a.id, a) }); }
+  for (const m of j.media ?? []) if (/^data:(video|audio)\//.test(m.url) && !(await getMedia(String(m.id)))) { const blob = await (await fetch(m.url)).blob(); await putMedia({ id: String(m.id), name: String(m.name), dur: Number(m.dur) || 1, kind: blob.type.startsWith('audio/') ? 'audio' : 'video', blob }); }
+}
+export const holdsTemplates = async (f: File) => (await f.slice(0, 60).text()).includes('"templates"');
+/** Adds templates from a backup, or any project file as one. Never replaces a design or template already here. */
+export async function importTemplates(f: File): Promise<number | undefined> {
+  try {
+    const j = JSON.parse(await f.text()), list: Doc[] = Array.isArray(j.templates) ? j.templates : [j.doc];
+    if (j.offcut !== 1 || !list.length || !list.every(isDoc)) throw 0;
+    await unpack(j);
+    for (const { family, url } of (j.fonts ?? []) as db.FontFile[]) if (/^data:[\w/+.-]*;base64,/.test(url) && !customFonts.includes(String(family))) { try { await addCustomFont(String(family), url); await db.put('fonts', { family: String(family), url }); } catch { toast(`The font ${family} in that file couldn’t be read.`); } }
+    let n = 0;
+    for (const d of list) {
+      const id = String(d.id), here = await db.get('docs', id);
+      if (here?.tpl && !here.trashed && here.updated === d.updated && here.name === d.name) continue;
+      await db.put('docs', { ...d, id: here ? uid() : id, name: String(d.name ?? 'Imported template'), updated: Number(d.updated) || Date.now(), tpl: true, from: undefined, trashed: undefined }); n++;
+    }
+    toast(n ? `${n} template${n > 1 ? 's' : ''} added.` : 'You already have everything in that file.');
+    return n;
+  } catch (e) { toast(e instanceof DOMException ? 'Couldn’t save those templates. Free up some space on this device and try again.' : `${f.name} isn’t an Offcut file.`); }
+}
+/** Stores a copy of the open design as a template. The design keeps a link to it, so it can be updated later. */
+export async function saveTemplate(name: string, slots: Set<string>, into?: string) {
+  const id = into ?? uid();
+  const mark = (d: Doc): Doc => ({ ...d, from: id, pages: d.pages.map((p) => ({ ...p, els: p.els.map((e) => (canSlot(e) && !e.hidden && !!e.slot !== slots.has(e.id) ? { ...e, slot: slots.has(e.id) || undefined } : e)) })) });
+  const doc = mark(state.doc!);
+  await db.put('docs', { ...doc, id, name, tpl: true, from: undefined, folder: undefined, trashed: undefined, updated: Date.now() });
+  // Undo must not lose the link or the placeholders, so the whole history gets them.
+  set({ doc, past: state.past.map(mark), future: state.future.map(mark) }); queue();
+}
+/** Opens a fresh copy. The template itself is never opened, so it can't be changed by accident. */
+export const useTemplate = (t: Doc) => openDoc({ ...structuredClone(t), id: uid(), tpl: undefined, from: t.id, updated: Date.now(), name: `${t.name}, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` }, true);
 export async function importProject(f: File): Promise<Doc | undefined> {
   try {
     const j = JSON.parse(await f.text());
-    if (j.offcut !== 1 || !(j.doc?.w > 0) || !(j.doc?.h > 0) || !j.doc.pages?.length || !j.doc.pages.every((p: Page) => Array.isArray(p.els))) throw 0;
-    for (const a of (j.assets ?? []) as db.Asset[]) if (/^data:image\//.test(a.url) && !state.assets.has(a.id)) { await db.put('assets', a); set({ assets: new Map(state.assets).set(a.id, a) }); }
-    for (const m of (j.media ?? []) as { id: string; name: string; dur: number; url: string }[]) if (/^data:(video|audio)\//.test(m.url) && !(await getMedia(String(m.id)))) { const blob = await (await fetch(m.url)).blob(); await putMedia({ id: String(m.id), name: String(m.name), dur: Number(m.dur) || 1, kind: blob.type.startsWith('audio/') ? 'audio' : 'video', blob }); }
-    return { ...j.doc, id: uid(), name: String(j.doc.name ?? 'Imported design'), updated: Date.now(), trashed: undefined };
+    if (j.offcut !== 1 || !isDoc(j.doc)) throw 0;
+    await unpack(j);
+    return { ...j.doc, id: uid(), name: String(j.doc.name ?? 'Imported design'), updated: Date.now(), trashed: undefined, tpl: undefined, from: undefined };
   } catch { toast(`${f.name} isn’t an Offcut project file.`); }
 }

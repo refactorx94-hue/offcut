@@ -7,16 +7,17 @@ import { restyle } from '../core/remix';
 import { DataPanel } from './Data';
 import { Draw, Elements } from './Elements';
 import { Media } from './Media';
+import { FillPanel } from './Mine';
 import { RemixPanel } from './Remix';
 import { resizePage } from '../core/resize';
 import * as db from '../core/db';
 import { S, add, addAsset, commit, importFont, openDoc, placeAsset, saveNow, set, toast, useStore, withPage } from './store';
 import { Color, Thumb, ago } from './ui';
 
-export type Tab = 'templates' | 'remix' | 'elements' | 'draw' | 'data' | 'text' | 'images' | 'brand' | 'history';
+export type Tab = 'fill' | 'templates' | 'remix' | 'elements' | 'draw' | 'data' | 'text' | 'images' | 'brand' | 'history';
 
 export function Panel({ tab, onBulk }: { tab: Tab; onBulk: () => void }) {
-  return <>{tab === 'templates' ? <Templates /> : tab === 'remix' ? <RemixPanel /> : tab === 'data' ? <DataPanel onBulk={onBulk} /> : tab === 'elements' ? <Elements /> : tab === 'text' ? <Texts /> : tab === 'draw' ? <Draw /> : tab === 'images' ? <Media /> : tab === 'brand' ? <Brands /> : <History />}</>;
+  return <>{tab === 'fill' ? <FillPanel /> : tab === 'templates' ? <Templates /> : tab === 'remix' ? <RemixPanel /> : tab === 'data' ? <DataPanel onBulk={onBulk} /> : tab === 'elements' ? <Elements /> : tab === 'text' ? <Texts /> : tab === 'draw' ? <Draw /> : tab === 'images' ? <Media /> : tab === 'brand' ? <Brands /> : <History />}</>;
 }
 
 export function Finder({ cat, q, set: put }: { cat: string; q: string; set: (cat: string, q: string) => void }) {

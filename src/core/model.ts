@@ -8,6 +8,8 @@ interface Base {
   id: string; name?: string;
   x: number; y: number; w: number; h: number; rot: number; op: number;
   locked?: boolean; hidden?: boolean; gid?: string; anim?: Anim; shadow?: boolean;
+  /** A placeholder: the part to swap in each copy of a template. */
+  slot?: boolean;
 }
 export interface TextEl extends Base {
   t: 'text'; text: string; font: string; size: number; bold?: boolean; ital?: boolean; upper?: boolean;
@@ -44,7 +46,9 @@ export interface ImgEl extends Base {
 export type El = TextEl | ShapeEl | PathEl | GfxEl | ImgEl | ChartEl | TableEl | QrEl | IconEl;
 export interface Page { id: string; bg: string; els: El[]; g?: Grad; notes?: string }
 export interface Music { id: string; name: string; vol: number; from: number }
-export interface Doc { id: string; name: string; w: number; h: number; mm: number; pages: Page[]; updated: number; trashed?: number; folder?: string; guides?: { v: number[]; h: number[] }; grid?: { cols: number; margin: number; gutter: number }; music?: Music }
+export interface Doc { id: string; name: string; w: number; h: number; mm: number; pages: Page[]; updated: number; trashed?: number; folder?: string; guides?: { v: number[]; h: number[] }; grid?: { cols: number; margin: number; gutter: number }; music?: Music;
+  /** tpl marks a private template. from is the template a design was made from, or saved as. */
+  tpl?: boolean; from?: string }
 export interface Brand { id: string; name: string; colors: string[]; head: string; body: string; logo?: string }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -86,6 +90,7 @@ export const mkPage = (bg = '#ffffff', els: El[] = []): Page => ({ id: uid(), bg
 export const mkDoc = (name: string, w: number, h: number, mm = 0, pages = [mkPage()]): Doc => ({ id: uid(), name, w, h, mm, pages, updated: Date.now() });
 export const cloneEl = <T extends El>(e: T, d = 0): T => ({ ...structuredClone(e), id: uid(), x: e.x + d, y: e.y + d });
 
+export const canSlot = (e: El) => e.t === 'text' || e.t === 'img' || e.t === 'chart';
 export const elName = (e: El) =>
   e.name || (e.t === 'text' ? e.text.replace(/\s+/g, ' ').slice(0, 28) || 'Empty text' : e.t === 'shape' ? e.kind : e.t === 'gfx' ? e.key : e.t === 'img' ? 'Image' : e.t === 'chart' ? 'Chart' : e.t === 'table' ? 'Table' : e.t === 'qr' ? 'QR code' : e.t === 'icon' ? 'Icon' : 'Pen path');
 

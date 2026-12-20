@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Bold, CaseUpper, Copy, Eye, EyeOff, Group, Italic, List, ListOrdered, Lock, LockOpen, Spline, Trash2, Ungroup, X } from 'lucide-react';
-import { elName, type Anim, type El, type ImgEl, type TextEl, type TextFx } from '../core/model';
+import { AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignHorizontalSpaceAround, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, AlignVerticalSpaceAround, ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Bold, BookmarkPlus, CaseUpper, Copy, Eye, EyeOff, Group, Italic, List, ListOrdered, Lock, LockOpen, Spline, Trash2, Ungroup, X } from 'lucide-react';
+import { canSlot, elName, type Anim, type El, type ImgEl, type TextEl, type TextFx } from '../core/model';
 import { FONTS, customFonts, loadFont } from '../core/fonts';
 import { papers } from '../core/graphics';
 import { S, add, commit, copies, group, order, patch, pick, remove, selected, set, setRulers, styleText, useStore, withEls, withPage } from './store';
@@ -25,21 +25,22 @@ export function align(how: 'l' | 'cx' | 'r' | 't' | 'cy' | 'b' | 'dx' | 'dy') {
 }
 const ANIMS: [Anim, string][] = [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['drop', 'Drop'], ['pop', 'Pop'], ['wipe', 'Wipe']];
 
-export default function Inspector(tools: PhotoTools) {
+export default function Inspector({ onTemplate, ...tools }: PhotoTools & { onTemplate: () => void }) {
   const [tab, setTab] = useState<'design' | 'layers'>('design'), doc = useStore((s) => s.doc)!, sel = useStore((s) => s.sel), pageI = useStore((s) => s.page);
   const els = doc.pages[pageI].els.filter((e) => sel.includes(e.id)), one = els.length === 1 ? els[0] : null;
   return <aside className="inspector" aria-label="Properties">
     <div className="tabs" role="tablist"><button role="tab" aria-selected={tab === 'design'} onClick={() => setTab('design')}>{els.length ? 'Selection' : 'Page'}</button><button role="tab" aria-selected={tab === 'layers'} onClick={() => setTab('layers')}>Layers</button></div>
-    <div className="insp-body">{tab === 'layers' ? <Layers /> : els.length ? <Props els={els} one={one} tools={tools} /> : <PageProps />}</div>
+    <div className="insp-body">{tab === 'layers' ? <Layers /> : els.length ? <Props els={els} one={one} tools={tools} /> : <PageProps onTemplate={onTemplate} />}</div>
   </aside>;
 }
-function PageProps() {
+function PageProps({ onTemplate }: { onTemplate: () => void }) {
   const doc = useStore((s) => s.doc)!, i = useStore((s) => s.page), p = doc.pages[i], rulers = useStore((s) => s.rulers), g = doc.guides ?? { v: [], h: [] };
   const putGuides = (guides: { v: number[]; h: number[] }, key = '') => commit({ ...doc, guides }, key);
   return <><Color label="Background" value={p.bg} onChange={(bg) => commit(withPage((q) => ({ ...q, bg })), 'bg')} /><Blend from={p.bg} g={p.g} onChange={(g, k) => commit(withPage((q) => ({ ...q, g })), k)} />
     <h3>Animation</h3><p className="sub">Plays in Present. Applies to everything on this page.</p>
     <div className="chips">{ANIMS.map(([a, n]) => <button key={a} onClick={() => commit(withPage((q) => ({ ...q, els: q.els.map((e) => ({ ...e, anim: a })) })))} aria-pressed={p.els.length > 0 && p.els.every((e) => (e.anim ?? 'none') === a)}>{n}</button>)}</div>
     <h3>Page</h3><p className="sub">{doc.w} × {doc.h} px{doc.mm ? `, prints ${Math.round(doc.mm)} × ${Math.round((doc.mm * doc.h) / doc.w)} mm` : ''}</p>
+    <button className="line-btn" onClick={onTemplate}><BookmarkPlus size={15} /> Save as template</button>
     <h3>Speaker notes</h3><textarea rows={3} aria-label="Speaker notes" placeholder="Only you see these, in the presenter window" value={p.notes ?? ''} onChange={(e) => commit(withPage((q) => ({ ...q, notes: e.target.value || undefined })), 'notes')} />
     <h3>Rulers and guides</h3><label className="check"><input type="checkbox" checked={rulers} onChange={(e) => setRulers(e.target.checked)} /> Show rulers</label>
     <p className="sub">{rulers ? 'Drag a guide out of either ruler, or add one at an exact place. Layers snap to it.' : 'Rulers let you pull out guides that layers snap to.'}</p>
@@ -79,6 +80,7 @@ function Props({ els, one, tools }: { els: El[]; one: El | null; tools: PhotoToo
     <h3>Finish</h3>
     <Slide label="Opacity" min={0} max={1} step={0.01} value={e0.op} show={`${Math.round(e0.op * 100)}%`} onChange={(op) => patch({ op }, 'op' + ids.length)} />
     <div className="chips"><button aria-pressed={!!e0.shadow} onClick={() => patch({ shadow: !e0.shadow })}>Paper shadow</button></div>
+    {one && canSlot(one) && <><h3>My template</h3><label className="check"><input type="checkbox" checked={!!one.slot} onChange={(x) => patch({ slot: x.target.checked || undefined })} /> Placeholder to swap in each copy</label></>}
     <h3>Animation</h3><div className="chips">{ANIMS.map(([a, n]) => <button key={a} aria-pressed={els.every((e) => (e.anim ?? 'none') === a)} onClick={() => patch({ anim: a })}>{n}</button>)}</div>
   </>;
 }

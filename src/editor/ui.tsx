@@ -56,7 +56,7 @@ export function Blend({ from, g, onChange }: { from: string; g?: Grad; onChange:
       {!g.round && <Slide label="Direction" min={0} max={360} step={5} value={g.a} show={`${g.a}°`} onChange={(a) => onChange({ ...g, a }, 'gang')} />}</>}</>;
 }
 export function Seg<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, ReactNode, string?][]; onChange: (v: T) => void }) {
-  return <div className="seg" role="group" aria-label={label}>{options.map(([v, c, t]) => <button key={v} aria-pressed={v === value} aria-label={t} title={t} onClick={() => onChange(v)}>{c}</button>)}</div>;
+  return <div className="seg" role="group" aria-label={label}>{options.map(([v, c, t]) => <button type="button" key={v} aria-pressed={v === value} aria-label={t} title={t} onClick={() => onChange(v)}>{c}</button>)}</div>;
 }
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const r = useRef<HTMLDialogElement>(null);
