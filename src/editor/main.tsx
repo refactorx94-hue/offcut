@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookmarkPlus, Brush, ListChecks, ChartColumn, Frame, FolderPen, Minus, Pencil, Sparkles, Copy, Download, FileUp, History as HistoryIcon, House, Image as ImageIcon, LayoutTemplate, MonitorDown, Palette, PenTool, Play, Plus, Redo2, Scaling, Shapes, SlidersHorizontal, Trash2, Type, Undo2, X } from 'lucide-react';
-import { SIZES, mkDoc, scaleInner, uid, type Doc, type El, type ImgEl } from '../core/model';
+import { SIZES, foldersOf, mkDoc, scaleInner, uid, words, type Doc, type El, type ImgEl } from '../core/model';
 import { loadFont } from '../core/fonts';
 import { TEMPLATES, findTemplates, sample } from '../core/templates';
 import * as db from '../core/db';
@@ -99,12 +99,11 @@ function QuickBar({ onMore }: { onMore: () => void }) {
 }
 function movePage(d: number) { const { doc, page } = S(), l = [...doc!.pages], [p] = l.splice(page, 1); l.splice(page + d, 0, p); commit({ ...doc!, pages: l }); set({ page: page + d }); }
 
-const words = (d: Doc) => [d.name, d.folder, ...d.pages.flatMap((p) => p.els.map((e) => (e.t === 'text' ? e.text : e.t === 'table' ? e.cells.flat().join(' ') : e.t === 'chart' ? e.rows.map((r) => r[0]).join(' ') : e.name ?? '')))].join(' ').toLowerCase();
 function FileDialog({ doc, folders, onClose, onSave }: { doc: Doc; folders: string[]; onClose: () => void; onSave: (d: Doc) => void }) {
   const [name, setName] = useState(doc.name), [folder, setFolder] = useState(doc.folder ?? '');
-  return <Modal title={doc.tpl ? 'Rename template' : 'Name and folder'} onClose={onClose}><form className="stack" onSubmit={(e) => { e.preventDefault(); onSave({ ...doc, name: name.trim() || 'Untitled', folder: folder.trim() || undefined }); }}>
+  return <Modal title="Name and folder" onClose={onClose}><form className="stack" onSubmit={(e) => { e.preventDefault(); onSave({ ...doc, name: name.trim() || 'Untitled', folder: folder.trim() || undefined }); }}>
     <label className="field"><span>Name</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
-    {!doc.tpl && <><label className="field"><span>Folder</span><input value={folder} list="folders" placeholder="Type a new one, or pick one you have" onChange={(e) => setFolder(e.target.value)} /></label><datalist id="folders">{folders.map((f) => <option key={f} value={f} />)}</datalist></>}
+    <label className="field"><span>Folder</span><input value={folder} list="folders" placeholder="Type a new one, or pick one you have" onChange={(e) => setFolder(e.target.value)} /></label><datalist id="folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
     <button className="main-btn">Save</button></form></Modal>;
 }
 function Home() {
@@ -113,7 +112,7 @@ function Home() {
   const load = () => void db.all('docs').then((d) => setDocs(d.sort((a, b) => b.updated - a.updated)));
   useEffect(() => { load(); const f = (e: Event) => { e.preventDefault(); setInstall(e as unknown as { prompt(): void }); }; addEventListener('beforeinstallprompt', f); return () => removeEventListener('beforeinstallprompt', f); }, []);
   const start = (name: string, w: number, h: number, mm = 0) => void openDoc(mkDoc(name, w, h, mm), true);
-  const live = docs?.filter((d) => !d.trashed && !d.tpl) ?? [], mine = docs?.filter((d) => d.tpl && !d.trashed) ?? [], [view, setView] = useState<'designs' | 'mine'>(() => (localStorage.getItem('home') === 'mine' ? 'mine' : 'designs')), look = (v: 'designs' | 'mine') => { setView(v); setBin(false); localStorage.setItem('home', v); }, gone = docs?.filter((d) => d.trashed) ?? [], folders = [...new Set(live.flatMap((d) => (d.folder ? [d.folder] : [])))].sort((a, b) => a.localeCompare(b)), here = folders.includes(folder) ? folder : '';
+  const live = docs?.filter((d) => !d.trashed && !d.tpl) ?? [], mine = docs?.filter((d) => d.tpl && !d.trashed) ?? [], [view, setView] = useState<'designs' | 'mine'>(() => (localStorage.getItem('home') === 'mine' ? 'mine' : 'designs')), look = (v: 'designs' | 'mine') => { setView(v); setBin(false); localStorage.setItem('home', v); }, gone = docs?.filter((d) => d.trashed) ?? [], folders = foldersOf(live), here = folders.includes(folder) ? folder : '';
   const asked = find.toLowerCase().split(/\s+/).filter(Boolean), list = (bin ? gone : live).filter((d) => (bin || !here || d.folder === here) && (!asked.length || asked.every((w) => words(d).includes(w)))).sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : b.updated - a.updated));
   return <div className="home">
     <header className="home-top"><a className="mark" href="./">Offcut</a><span className="gap" />{install && <button className="line-btn dark" onClick={() => install.prompt()}><MonitorDown size={16} /> Install the app</button>}<button className="line-btn dark" onClick={() => file.current!.click()}><FileUp size={16} /> Open a project file</button>
@@ -121,7 +120,7 @@ function Home() {
     <section className="start"><h1>What are you cutting today?</h1>
       <div className="start-sizes">{SIZES.map((s) => { const k = 62 / Math.max(s.w, s.h); return <button key={s.id} onClick={() => start(s.name, s.w, s.h, s.mm)}><i><b style={{ width: s.w * k, height: s.h * k }} /></i><span>{s.name}</span></button>; })}
         <form onSubmit={(e) => { e.preventDefault(); start('Untitled', own.w, own.h); }}><div><input type="number" aria-label="Width in pixels" min={16} max={8000} required value={own.w || ''} onChange={(e) => setOwn({ ...own, w: +e.target.value })} /><span>×</span><input type="number" aria-label="Height in pixels" min={16} max={8000} required value={own.h || ''} onChange={(e) => setOwn({ ...own, h: +e.target.value })} /></div><button>Use my size</button></form></div></section>
-    {edit && <FileDialog doc={edit} folders={folders} onClose={() => setEdit(null)} onSave={async (d) => { await db.put('docs', d); setEdit(null); load(); }} />}
+    {edit && <FileDialog doc={edit} folders={edit.tpl ? foldersOf(mine) : folders} onClose={() => setEdit(null)} onSave={async (d) => { await db.put('docs', d); setEdit(null); load(); }} />}
     {docs && <section><div className="sec-head">{bin ? <h2>Bin</h2> : <div className="home-tabs" role="tablist" aria-label="Your work">{([['designs', 'Your designs'], ['mine', 'My templates']] as const).map(([v, n]) => <button key={v} role="tab" aria-selected={view === v} onClick={() => look(v)}>{n}</button>)}</div>}{(gone.length > 0 || bin) && <button className="text-btn" onClick={() => setBin(!bin)}>{bin ? 'Back' : `Bin (${gone.length})`}</button>}</div>
       {view === 'mine' && !bin ? <MyTemplates list={mine} reload={load} onRename={setEdit} /> : !bin && !live.length ? <p className="sub">Nothing here yet. Pick a size above, or a template below.</p> : <>
       <div className="find"><input type="search" aria-label="Search your designs" placeholder="Search names, or words inside a design" value={find} onChange={(e) => setFind(e.target.value)} /><select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as 'new' | 'name')}><option value="new">Newest first</option><option value="name">A to Z</option></select>

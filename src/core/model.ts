@@ -10,8 +10,12 @@ interface Base {
   locked?: boolean; hidden?: boolean; gid?: string; anim?: Anim; shadow?: boolean;
   /** A placeholder: the part to swap in each copy of a template. */
   slot?: boolean;
+  /** Locked because the template holds its layout still, not because someone locked this layer. */
+  held?: boolean;
 }
 export interface TextEl extends Base {
+  /** In a copy of a template: the size and room the words had, so longer ones can shrink to fit. */
+  fit?: { size: number; h: number; w: number; now: number };
   t: 'text'; text: string; font: string; size: number; bold?: boolean; ital?: boolean; upper?: boolean;
   align: 'l' | 'c' | 'r'; fill: string; lh: number; ls: number; fx: TextFx; fxc: string; curve: number;
   /** Space between paragraphs, in ems. */
@@ -48,7 +52,9 @@ export interface Page { id: string; bg: string; els: El[]; g?: Grad; notes?: str
 export interface Music { id: string; name: string; vol: number; from: number }
 export interface Doc { id: string; name: string; w: number; h: number; mm: number; pages: Page[]; updated: number; trashed?: number; folder?: string; guides?: { v: number[]; h: number[] }; grid?: { cols: number; margin: number; gutter: number }; music?: Music;
   /** tpl marks a private template. from is the template a design was made from, or saved as. */
-  tpl?: boolean; from?: string }
+  tpl?: boolean; from?: string;
+  /** On a template: copies open with everything but the placeholders locked, and an earlier version is kept. */
+  hold?: boolean; prev?: boolean }
 export interface Brand { id: string; name: string; colors: string[]; head: string; body: string; logo?: string }
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -152,3 +158,6 @@ export function mkGrid(cells: [number, number, number, number][], b: { x: number
   const gid = uid();
   return cells.map(([x, y, w, h]) => inGrid(emptyFrame(0, 0, 1, 1, { gid, cell: { x, y, w, h, gap } }), b, gap));
 }
+/** Everything searchable in a design. */
+export const words = (d: Doc) => [d.name, d.folder, ...d.pages.flatMap((p) => p.els.map((e) => (e.t === 'text' ? e.text : e.t === 'table' ? e.cells.flat().join(' ') : e.t === 'chart' ? e.rows.map((r) => r[0]).join(' ') : e.name ?? '')))].join(' ').toLowerCase();
+export const foldersOf = (l: Doc[]) => [...new Set(l.flatMap((d) => (d.folder ? [d.folder] : [])))].sort((a, b) => a.localeCompare(b));

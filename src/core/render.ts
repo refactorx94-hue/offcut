@@ -1,3 +1,4 @@
+import { retext } from './model';
 import type { Doc, El, Grad, ImgEl, Look, Node, Page, Run, ShapeKind, TextEl } from './model';
 import { GFX } from './graphics';
 import { ART, artSvg } from './art';
@@ -54,6 +55,20 @@ const arc = (e: TextEl) => {
   return { th, R, sag: R * (1 - Math.cos(th / 2)) };
 };
 export const textHeight = (e: TextEl) => Math.max(e.size * 0.5, e.curve ? e.size * 1.25 + arc(e).sag : (() => { const l = lines(e); return l.length * e.size * e.lh + l[l.length - 1].para * (e.ps ?? 0) * e.size; })());
+
+/** Words never shrink past this share of their designed size: beyond it they'd stop being readable. */
+export const FIT_FLOOR = 0.5;
+const splits = (e: TextEl) => lines(e).some((l) => /\S/.test(e.text[l.b] ?? ' ') && /\S/.test(e.text[l.b - 1] ?? ' '));
+/** Puts new words in a placeholder, at the largest size up to the designed one that stays inside the designed room. */
+export function refill(e: TextEl, text: string): TextEl {
+  const t = retext(e, text);
+  if (!e.slot || !e.fit || e.curve) return t;
+  // Resized by hand since: that becomes the designed size.
+  const fit = e.fit.now === e.size && e.fit.w === e.w ? e.fit : { size: e.size, h: textHeight(e), w: e.w, now: e.size };
+  let size = fit.size;
+  for (let k = 1; k >= FIT_FLOOR - 0.001; k -= 0.02) { size = fit.size * k; const x = { ...t, size }; if (textHeight(x) <= fit.h + 0.5 && !splits(x)) break; }
+  return { ...t, size, fit: { ...fit, now: size } };
+}
 
 function textSvg(e: TextEl, c: Ctx) {
   const anchor = { l: 'start', c: 'middle', r: 'end' }[e.align] ?? 'start';

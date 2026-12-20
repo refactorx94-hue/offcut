@@ -96,7 +96,7 @@ export function remove() {
 }
 export function copies(src: El[], d: number) {
   const g = new Map<string, string>();
-  return src.map((e) => { const c = cloneEl(e, d); if (e.gid) { if (!g.has(e.gid)) g.set(e.gid, uid()); c.gid = g.get(e.gid); } c.locked = false; return c; });
+  return src.map((e) => { const c = cloneEl(e, d); if (e.gid) { if (!g.has(e.gid)) g.set(e.gid, uid()); c.gid = g.get(e.gid); } c.locked = false; c.held = undefined; return c; });
 }
 export function group(on: boolean) { const gid = on ? uid() : undefined; patch({ gid }); }
 export function order(dir: 'up' | 'down' | 'top' | 'bottom') {
@@ -214,28 +214,39 @@ export async function importTemplates(f: File): Promise<number | undefined> {
     for (const d of list) {
       const id = String(d.id), here = await db.get('docs', id);
       if (here?.tpl && !here.trashed && here.updated === d.updated && here.name === d.name) continue;
-      await db.put('docs', { ...d, id: here ? uid() : id, name: String(d.name ?? 'Imported template'), updated: Number(d.updated) || Date.now(), tpl: true, from: undefined, trashed: undefined }); n++;
+      await db.put('docs', { ...d, id: here ? uid() : id, name: String(d.name ?? 'Imported template'), updated: Number(d.updated) || Date.now(), tpl: true, prev: undefined, from: undefined, trashed: undefined }); n++;
     }
     toast(n ? `${n} template${n > 1 ? 's' : ''} added.` : 'You already have everything in that file.');
     return n;
   } catch (e) { toast(e instanceof DOMException ? 'Couldn’t save those templates. Free up some space on this device and try again.' : `${f.name} isn’t an Offcut file.`); }
 }
 /** Stores a copy of the open design as a template. The design keeps a link to it, so it can be updated later. */
-export async function saveTemplate(name: string, slots: Set<string>, into?: string) {
-  const id = into ?? uid();
-  const mark = (d: Doc): Doc => ({ ...d, from: id, pages: d.pages.map((p) => ({ ...p, els: p.els.map((e) => (canSlot(e) && !e.hidden && !!e.slot !== slots.has(e.id) ? { ...e, slot: slots.has(e.id) || undefined } : e)) })) });
+export async function saveTemplate(name: string, slots: Set<string>, hold: boolean, into?: string) {
+  const id = into ?? uid(), old = into ? await db.get('docs', into) : undefined, each = (d: Doc, f: (e: El) => El): Doc => ({ ...d, pages: d.pages.map((p) => ({ ...p, els: p.els.map(f) })) }), free = (e: El): El => (e.held ? { ...e, held: undefined, locked: undefined } : e);
+  const mark = (d: Doc): Doc => ({ ...each(d, (e) => (canSlot(e) && !e.hidden && !!e.slot !== slots.has(e.id) ? { ...(slots.has(e.id) ? free(e) : e), slot: slots.has(e.id) || undefined } : e)), from: id });
   const doc = mark(state.doc!);
-  await db.put('docs', { ...doc, id, name, tpl: true, from: undefined, folder: undefined, trashed: undefined, updated: Date.now() });
+  if (old) { for (const v of await db.versionsOf(id)) await db.del('versions', v.id); await db.snapshot(old, 'Before an update'); }
+  await db.put('docs', { ...each(doc, free), id, name, tpl: true, hold: (hold && slots.size > 0) || undefined, prev: !!old || undefined, from: undefined, folder: old?.folder, trashed: undefined, updated: Date.now() });
   // Undo must not lose the link or the placeholders, so the whole history gets them.
   set({ doc, past: state.past.map(mark), future: state.future.map(mark) }); queue();
 }
+/** Swaps a template with the version before its last update. Doing it twice brings the update back. */
+export async function swapTemplate(id: string) {
+  const t = await db.get('docs', id), v = (await db.versionsOf(id))[0]; if (!t || !v) throw new Error('No earlier version');
+  await db.snapshot(t, 'Before an update'); await db.put('docs', { ...v.data, name: t.name, folder: t.folder, prev: true, updated: Date.now() }); await db.del('versions', v.id);
+}
 /** Opens a fresh copy. The template itself is never opened, so it can't be changed by accident. */
-export const useTemplate = (t: Doc) => openDoc({ ...structuredClone(t), id: uid(), tpl: undefined, from: t.id, updated: Date.now(), name: `${t.name}, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` }, true);
+export function useTemplate(t: Doc) {
+  const ready = (e: El): El => (e.slot ? (e.t === 'text' && !(e.fit?.now === e.size && e.fit.w === e.w) ? { ...e, fit: { size: e.size, h: textHeight(e), w: e.w, now: e.size } } : e) : t.hold && !e.locked ? { ...e, locked: true, held: true } : e);
+  const c = structuredClone(t);
+  return loadFonts(docFonts(c.pages)).then(() => openDoc({ ...c, pages: c.pages.map((p) => ({ ...p, els: p.els.map(ready) })), id: uid(), tpl: undefined, hold: undefined, prev: undefined, folder: undefined, from: t.id, updated: Date.now(), name: `${t.name}, ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` }, true));
+}
+export const freeLayout = () => { const d = state.doc!; commit({ ...d, pages: d.pages.map((p) => ({ ...p, els: p.els.map((e) => (e.held ? { ...e, held: undefined, locked: undefined } : e)) })) }); };
 export async function importProject(f: File): Promise<Doc | undefined> {
   try {
     const j = JSON.parse(await f.text());
     if (j.offcut !== 1 || !isDoc(j.doc)) throw 0;
     await unpack(j);
-    return { ...j.doc, id: uid(), name: String(j.doc.name ?? 'Imported design'), updated: Date.now(), trashed: undefined, tpl: undefined, from: undefined };
+    return { ...j.doc, id: uid(), name: String(j.doc.name ?? 'Imported design'), updated: Date.now(), trashed: undefined, tpl: undefined, hold: undefined, prev: undefined, from: undefined };
   } catch { toast(`${f.name} isn’t an Offcut project file.`); }
 }

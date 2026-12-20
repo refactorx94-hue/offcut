@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
-import { clamp, retext, scaleInner, uid, type Doc, type El, type Node, type PathEl, type TextEl } from '../core/model';
-import { elSvg, indent, pageFill, penPath } from '../core/render';
+import { clamp, scaleInner, uid, type Doc, type El, type Node, type PathEl, type TextEl } from '../core/model';
+import { elSvg, indent, pageFill, penPath, refill } from '../core/render';
 import { freehand } from '../core/freehand';
 import { S, add, asset, commit, commitFrom, curPage, importImages, live, patch, pick, placeAsset, set, styleText, useStore, withEls, withPage } from './store';
 
@@ -329,7 +329,7 @@ export default function Stage() {
               </g>}
             </svg>
             {text && <textarea className="type-in" autoFocus value={text.text} aria-label="Edit text" onFocus={(e) => e.target.select()} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}
-              onChange={(e) => { const v = e.target.value; commit(withEls([text.id], (q) => retext(q as TextEl, v)), 'type' + text.id); }}
+              onChange={(e) => { const v = e.target.value; commit(withEls([text.id], (q) => refill(q as TextEl, v)), 'type' + text.id); }}
               onSelect={(e) => { const { selectionStart: a, selectionEnd: b, value } = e.currentTarget; set({ range: b > a && b - a < value.length ? { id: text.id, a, b } : null }); }}
               onKeyDown={(e) => {
                 const k = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || (k !== 'b' && k !== 'i')) return;

@@ -80,7 +80,7 @@ function Props({ els, one, tools }: { els: El[]; one: El | null; tools: PhotoToo
     <h3>Finish</h3>
     <Slide label="Opacity" min={0} max={1} step={0.01} value={e0.op} show={`${Math.round(e0.op * 100)}%`} onChange={(op) => patch({ op }, 'op' + ids.length)} />
     <div className="chips"><button aria-pressed={!!e0.shadow} onClick={() => patch({ shadow: !e0.shadow })}>Paper shadow</button></div>
-    {one && canSlot(one) && <><h3>My template</h3><label className="check"><input type="checkbox" checked={!!one.slot} onChange={(x) => patch({ slot: x.target.checked || undefined })} /> Placeholder to swap in each copy</label></>}
+    {one && canSlot(one) && <><h3>My template</h3><label className="check"><input type="checkbox" checked={!!one.slot} onChange={(x) => patch({ slot: x.target.checked || undefined, ...(one.held ? { held: undefined, locked: undefined } : {}) })} /> Placeholder to swap in each copy</label></>}
     <h3>Animation</h3><div className="chips">{ANIMS.map(([a, n]) => <button key={a} aria-pressed={els.every((e) => (e.anim ?? 'none') === a)} onClick={() => patch({ anim: a })}>{n}</button>)}</div>
   </>;
 }

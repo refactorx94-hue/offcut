@@ -25,6 +25,9 @@
 | Text controls are too basic | Style part of a text box, adjust spacing, upload your own fonts |
 | Designs are hard to find | Folders, plus search that reads the words inside designs |
 | Lining things up is fiddly | Rulers, guides, column grid and snapping |
+| Longer text breaks a saved template | Placeholder text shrinks to fit the space you designed, and says so if it's too long |
+| Template parts get moved by accident | Copies open with everything except the placeholders locked, until you unlock them |
+| Your own templates are hard to find | Search, sorting and folders for saved templates |
 | Editing on a phone is awkward | Pinch to zoom and a quick-edit bar |
 
 ## What it doesn't do
@@ -86,7 +89,9 @@ a ranking of what people use most, so this is a reading of their feature pages, 
 
 Rows 11 to 15 were only confirmed for Adobe Express. Choosing them as the next five is a judgement: no published ranking of feature use was found.
 
-**The ten complaints** are in the table under [Problems it addresses](#problems-it-addresses). Reddit blocks automated reading, so these come from summaries of public reviews on Trustpilot, Capterra and G2, plus articles. The order is a judgement, not a count.
+**The complaints** are in the table under [Problems it addresses](#problems-it-addresses). Reddit blocks automated reading, so these come from summaries of public reviews on Trustpilot, Capterra and G2, plus articles. The order is a judgement, not a count.
+
+The three about saved templates come from a handful of threads on other tools, so they show that the problem exists, not how common it is: [shrinking text to fit](https://community.adobe.com/t5/photoshop-ecosystem-discussions/automatically-resize-text-based-on-text-box/m-p/9142509) (Photoshop), [locking parts in place](https://forum.figma.com/suggest-a-feature-11/locking-or-pin-elements-on-slides-27347) (Figma Slides), and [searching your own templates](https://community.adobe.com/questions-329/help-how-do-i-search-my-template-name-on-adobe-express-on-ipad-1220900) and [sorting them into folders](https://community.adobe.com/t5/adobe-express-discussions/brands-templates-amp-sub-folders/td-p/14948947) (Adobe Express).
 
 ## Templates
 
